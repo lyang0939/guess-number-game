@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>猜數字遊戲</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+      overflow: hidden;
+    }
+
+    .stars {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .star {
+      position: absolute;
+      background: white;
+      border-radius: 50%;
+      animation: twinkle var(--d) ease-in-out infinite alternate;
+    }
+
+    @keyframes twinkle {
+      from { opacity: 0.2; transform: scale(1); }
+      to   { opacity: 1;   transform: scale(1.4); }
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 24px;
+      padding: 48px 40px;
+      width: min(480px, 92vw);
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+    }
+
+    h1 {
+      font-size: 2rem;
+      color: #fff;
+      margin-bottom: 6px;
+      letter-spacing: 2px;
+    }
+
+    .subtitle {
+      color: rgba(255,255,255,0.5);
+      font-size: 0.9rem;
+      margin-bottom: 36px;
+    }
+
+    .range-badge {
+      display: inline-block;
+      background: rgba(99,179,237,0.2);
+      border: 1px solid rgba(99,179,237,0.4);
+      color: #90cdf4;
+      border-radius: 99px;
+      padding: 4px 16px;
+      font-size: 0.85rem;
+      margin-bottom: 28px;
+    }
+
+    .hint-box {
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .hint {
+      font-size: 1.4rem;
+      font-weight: 700;
+      padding: 10px 28px;
+      border-radius: 12px;
+      transition: all 0.3s;
+    }
+
+    .hint.too-big  { background: rgba(252,129,74,0.2); color: #fc814a; border: 1px solid rgba(252,129,74,0.4); }
+    .hint.too-small{ background: rgba(72,187,120,0.2); color: #68d391; border: 1px solid rgba(72,187,120,0.4); }
+    .hint.correct  { background: rgba(246,224,94,0.2); color: #f6e05e; border: 1px solid rgba(246,224,94,0.4); }
+    .hint.start    { color: rgba(255,255,255,0.4); font-size: 1rem; font-weight: 400; }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    input[type=number] {
+      flex: 1;
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 2px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 1.2rem;
+      text-align: center;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type=number]:focus {
+      border-color: rgba(99,179,237,0.7);
+    }
+
+    input[type=number]::placeholder { color: rgba(255,255,255,0.3); }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+    button {
+      padding: 14px 24px;
+      border-radius: 12px;
+      border: none;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-guess {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .btn-guess:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(102,126,234,0.5); }
+    .btn-guess:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-reset {
+      width: 100%;
+      background: rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.7);
+      border: 1px solid rgba(255,255,255,0.15);
+      margin-top: 8px;
+    }
+
+    .btn-reset:hover { background: rgba(255,255,255,0.18); color: #fff; }
+
+    .stats {
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      margin-top: 28px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .stat-item { text-align: center; }
+
+    .stat-num {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.4);
+      margin-top: 4px;
+      letter-spacing: 1px;
+    }
+
+    .history {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 16px;
+      min-height: 36px;
+    }
+
+    .guess-chip {
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      animation: popIn 0.3s ease;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .chip-big   { background: rgba(252,129,74,0.2); color: #fc814a; }
+    .chip-small { background: rgba(72,187,120,0.2); color: #68d391; }
+
+    .confetti-container {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 10px; height: 10px;
+      top: -10px;
+      animation: fall linear forwards;
+    }
+
+    @keyframes fall {
+      to { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div class="card">
+  <h1>🎯 猜數字</h1>
+  <p class="subtitle">電腦已想好一個數字，你能猜到嗎？</p>
+  <div class="range-badge">範圍：1 ～ 100</div>
+
+  <div class="hint-box">
+    <div class="hint start" id="hint">輸入你的猜測，開始挑戰！</div>
+  </div>
+
+  <div class="input-row">
+    <input type="number" id="guess-input" min="1" max="100" placeholder="1 ~ 100">
+    <button class="btn-guess" id="guess-btn" onclick="makeGuess()">猜！</button>
+  </div>
+
+  <div class="history" id="history"></div>
+
+  <button class="btn-reset" onclick="resetGame()">🔄 重新開始</button>
+
+  <div class="stats">
+    <div class="stat-item">
+      <div class="stat-num" id="count">0</div>
+      <div class="stat-label">次數</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="best">-</div>
+      <div class="stat-label">最佳</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="wins">0</div>
+      <div class="stat-label">勝場</div>
+    </div>
+  </div>
+</div>
+
+<div class="confetti-container" id="confetti"></div>
+
+<script>
+  let secret, count, won, bestRecord, winCount;
+
+  function init() {
+    secret = Math.floor(Math.random() * 100) + 1;
+    count = 0;
+    won = false;
+    bestRecord = parseInt(localStorage.getItem('best')) || Infinity;
+    winCount = parseInt(localStorage.getItem('wins')) || 0;
+    updateStats();
+    document.getElementById('history').innerHTML = '';
+    const hint = document.getElementById('hint');
+    hint.textContent = '輸入你的猜測，開始挑戰！';
+    hint.className = 'hint start';
+    const input = document.getElementById('guess-input');
+    input.value = '';
+    input.disabled = false;
+    document.getElementById('guess-btn').disabled = false;
+    input.focus();
+  }
+
+  function makeGuess() {
+    if (won) return;
+    const input = document.getElementById('guess-input');
+    const val = parseInt(input.value);
+    if (isNaN(val) || val < 1 || val > 100) {
+      shake(input);
+      return;
+    }
+    count++;
+    document.getElementById('count').textContent = count;
+
+    const hint = document.getElementById('hint');
+    const history = document.getElementById('history');
+    const chip = document.createElement('span');
+    chip.className = 'guess-chip';
+    chip.textContent = val;
+
+    if (val === secret) {
+      won = true;
+      hint.textContent = `🎉 答對了！數字就是 ${secret}，共猜了 ${count} 次！`;
+      hint.className = 'hint correct';
+      chip.classList.add('chip-small');
+      input.disabled = true;
+      document.getElementById('guess-btn').disabled = true;
+      winCount++;
+      localStorage.setItem('wins', winCount);
+      if (count < bestRecord) {
+        bestRecord = count;
+        localStorage.setItem('best', bestRecord);
+      }
+      updateStats();
+      launchConfetti();
+    } else if (val > secret) {
+      hint.textContent = `⬇️  太大了！`;
+      hint.className = 'hint too-big';
+      chip.classList.add('chip-big');
+    } else {
+      hint.textContent = `⬆️  太小了！`;
+      hint.className = 'hint too-small';
+      chip.classList.add('chip-small');
+    }
+
+    history.prepend(chip);
+    input.value = '';
+    input.focus();
+  }
+
+  function updateStats() {
+    document.getElementById('best').textContent = isFinite(bestRecord) ? bestRecord : '-';
+    document.getElementById('wins').textContent = winCount;
+  }
+
+  function resetGame() {
+    document.getElementById('confetti').innerHTML = '';
+    init();
+  }
+
+  function shake(el) {
+    el.style.animation = 'none';
+    el.getBoundingClientRect();
+    el.style.animation = 'shake 0.3s ease';
+    setTimeout(() => el.style.animation = '', 300);
+  }
+
+  function launchConfetti() {
+    const colors = ['#f6e05e','#fc814a','#68d391','#90cdf4','#b794f4','#fc8181'];
+    const container = document.getElementById('confetti');
+    container.innerHTML = '';
+    for (let i = 0; i < 80; i++) {
+      const p = document.createElement('div');
+      p.className = 'confetti-piece';
+      const size = Math.random() * 10 + 6;
+      p.style.cssText = `
+        left: ${Math.random() * 100}%;
+        width: ${size}px; height: ${size}px;
+        background: ${colors[Math.floor(Math.random() * colors.length)]};
+        border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+        animation-duration: ${Math.random() * 2 + 1.5}s;
+        animation-delay: ${Math.random() * 0.5}s;
+      `;
+      container.appendChild(p);
+    }
+    setTimeout(() => container.innerHTML = '', 4000);
+  }
+
+  // 星空背景
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const sz = Math.random() * 2.5 + 0.5;
+    s.style.cssText = `
+      left: ${Math.random()*100}%; top: ${Math.random()*100}%;
+      width: ${sz}px; height: ${sz}px;
+      --d: ${Math.random()*3+1.5}s;
+      animation-delay: ${Math.random()*3}s;
+    `;
+    starsEl.appendChild(s);
+  }
+
+  // Enter 鍵送出
+  document.getElementById('guess-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') makeGuess();
+  });
+
+  init();
+</script>
+</body>
+</html>
